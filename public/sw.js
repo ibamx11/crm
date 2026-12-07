@@ -1,5 +1,5 @@
 // Минимальный service worker: оболочка приложения кешируется, API всегда идёт в сеть.
-const CACHE = 'toyxona-v4';
+const CACHE = 'toyxona-v5';
 const SHELL = ['/', '/style.css', '/i18n.js', '/app.js', '/icon.svg', '/manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

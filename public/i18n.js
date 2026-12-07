@@ -80,6 +80,12 @@ const UZ = {
   'Зал на эту дату и время уже занят (клиент: {0})': 'Bu sana va vaqtda zal band (mijoz: {0})',
   'гости': 'mehmonlar', 'цена за гостя': 'bir mehmon narxi', 'доп. услуги': 'qoʻshimcha xizmatlar', 'скидка': 'chegirma', 'предоплата': 'oldindan toʻlov',
   'сумма': 'summa', 'вместимость': 'sigʻim',
+  // профиль
+  'Мой профиль': 'Mening profilim', 'Сменить фото': 'Rasmni almashtirish', 'Загрузить фото': 'Rasm yuklash', 'Удалить фото': 'Rasmni oʻchirish', 'Убрать': 'Olib tashlash',
+  'Фото обновлено': 'Rasm yangilandi', 'Фото удалено': 'Rasm oʻchirildi', 'Выберите изображение': 'Rasm tanlang', 'Не удалось прочитать изображение': 'Rasmni oʻqib boʻlmadi',
+  'Неподходящее изображение': 'Rasm mos emas', 'Должность': 'Lavozim', 'Например: менеджер по продажам': 'Masalan: savdo menejeri',
+  'Личные данные': 'Shaxsiy maʼlumotlar', 'Мои брони за месяц': 'Oy davomida bronlarim', 'всего: {0}': 'jami: {0}', 'Принято оплат за месяц': 'Oy davomida qabul qilingan toʻlovlar',
+  'платежей: {0}': 'toʻlovlar: {0}', 'Последний вход': 'Oxirgi kirish', 'В системе с {0}': 'Tizimda {0} dan beri',
 };
 
 function t(key, ...args) {

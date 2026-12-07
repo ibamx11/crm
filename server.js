@@ -30,7 +30,7 @@ if (process.env.DATABASE_URL) {
     // схема создаётся под замком, чтобы параллельные «холодные старты» не мешали друг другу
     init: async (ddl, seed) => {
       const c = await pool.connect();
-      try { await c.query('SELECT pg_advisory_lock(7317)'); await c.query(ddl); await seed(); } finally { await c.query('SELECT pg_advisory_unlock(7317)').catch(() => {}); c.release(); }
+      try { await c.query('SELECT pg_advisory_lock(7317)'); await c.query(ddl); await c.query(PG_MIGRATE); await seed(); } finally { await c.query('SELECT pg_advisory_unlock(7317)').catch(() => {}); c.release(); }
     },
   };
 } else {
@@ -58,6 +58,7 @@ if (process.env.DATABASE_URL) {
       addColumn('users', 'role', "TEXT NOT NULL DEFAULT 'admin'");
       addColumn('users', 'name', "TEXT NOT NULL DEFAULT ''");
       addColumn('users', 'active', 'INTEGER NOT NULL DEFAULT 1');
+      for (const c of PROFILE_COLS) addColumn('users', c, "TEXT NOT NULL DEFAULT ''");
       addColumn('bookings', 'created_by', 'INTEGER');
       addColumn('payments', 'created_by', 'INTEGER');
       await seed();
@@ -65,12 +66,17 @@ if (process.env.DATABASE_URL) {
   };
 }
 
+// поля профиля сотрудника (добавлены в 1.2)
+const PROFILE_COLS = ['avatar', 'phone', 'position', 'created_at', 'last_login'];
+const PG_MIGRATE = PROFILE_COLS.map((c) => `ALTER TABLE users ADD COLUMN IF NOT EXISTS ${c} TEXT NOT NULL DEFAULT '';`).join('\n');
 const ID = db.kind === 'pg' ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY';
 const BIG = db.kind === 'pg' ? 'BIGINT' : 'INTEGER';
 const DDL = `
 CREATE TABLE IF NOT EXISTS users(
   id ${ID}, username TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'admin', name TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1);
+  role TEXT NOT NULL DEFAULT 'admin', name TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1,
+  avatar TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', position TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '', last_login TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires ${BIG} NOT NULL);
 CREATE TABLE IF NOT EXISTS login_attempts(
@@ -125,7 +131,7 @@ async function setPassword(username, pw, role = 'admin', name = '') {
   const hash = hashPw(pw, salt);
   const u = await db.get('SELECT id FROM users WHERE username=?', [username]);
   if (u) await db.run('UPDATE users SET salt=?, hash=? WHERE id=?', [salt, hash, u.id]);
-  else await db.run('INSERT INTO users(username,salt,hash,role,name) VALUES(?,?,?,?,?)', [username, salt, hash, role, name]);
+  else await db.run('INSERT INTO users(username,salt,hash,role,name,created_at) VALUES(?,?,?,?,?,?)', [username, salt, hash, role, name, nowStr()]);
 }
 
 // первый запуск: админ и примерные залы
@@ -171,10 +177,36 @@ route('POST', '/api/login', async ({ body, ip }) => {
   const token = crypto.randomBytes(32).toString('hex');
   await db.run('DELETE FROM sessions WHERE expires<?', [now]);
   await db.run('INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)', [token, u.id, now + 30 * 864e5]);
+  await db.run('UPDATE users SET last_login=? WHERE id=?', [nowStr(), u.id]);
   return { token, username: u.username };
 }, false);
 route('POST', '/api/logout', async ({ token }) => { await db.run('DELETE FROM sessions WHERE token=?', [token]); return { ok: true }; });
-route('GET', '/api/me', ({ user }) => ({ id: user.id, username: user.username, name: user.name, role: user.role }));
+const ME_COLS = 'id, username, name, role, avatar, phone, position, created_at, last_login';
+// фото: только картинка в data-URL (браузер сам уменьшает её до 256×256)
+const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+const avatarOf = (v) => {
+  const a = String(v || '');
+  if (a && (a.length > 400000 || !AVATAR_RE.test(a))) throw bad('Неподходящее изображение');
+  return a;
+};
+route('GET', '/api/me', ({ user }) => db.get(`SELECT ${ME_COLS} FROM users WHERE id=?`, [user.id]));
+route('PUT', '/api/me', async ({ body, user }) => {
+  const u = await db.get('SELECT * FROM users WHERE id=?', [user.id]);
+  const pick = (k, max) => (body[k] === undefined ? u[k] : txt(body[k], max));
+  const avatar = body.avatar === undefined ? u.avatar : avatarOf(body.avatar);
+  await db.run('UPDATE users SET name=?, phone=?, position=?, avatar=? WHERE id=?', [pick('name', 80), pick('phone', 40), pick('position', 80), avatar, user.id]);
+  return db.get(`SELECT ${ME_COLS} FROM users WHERE id=?`, [user.id]);
+});
+// моя работа: брони, которые я создал, и оплаты, которые я принял
+route('GET', '/api/me/stats', async ({ user }) => {
+  const m = todayStr().slice(0, 7);
+  const [bm, ba, pm] = await Promise.all([
+    db.get('SELECT COUNT(*) c FROM bookings WHERE created_by=? AND created_at LIKE ?', [user.id, m + '%']),
+    db.get('SELECT COUNT(*) c FROM bookings WHERE created_by=?', [user.id]),
+    db.get('SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM payments WHERE created_by=? AND date LIKE ?', [user.id, m + '%']),
+  ]);
+  return { month: m, bookings_month: bm.c, bookings_all: ba.c, payments_month: pm.c, paid_month: pm.s };
+});
 route('POST', '/api/password', async ({ body, user }) => {
   const u = await db.get('SELECT * FROM users WHERE id=?', [user.id]);
   if (hashPw(String(body.old || ''), u.salt) !== u.hash) throw bad('Старый пароль неверен');
@@ -185,7 +217,7 @@ route('POST', '/api/password', async ({ body, user }) => {
 });
 
 // ---------- staff (только админ) ----------
-const USER_COLS = 'id, username, name, role, active';
+const USER_COLS = 'id, username, name, role, active, avatar, phone, position, created_at, last_login';
 route('GET', '/api/users', () => db.all(`SELECT ${USER_COLS} FROM users ORDER BY active DESC, role, username`), 'admin');
 route('POST', '/api/users', async ({ body }) => {
   const username = txt(body.username, 30).toLowerCase();
@@ -193,7 +225,9 @@ route('POST', '/api/users', async ({ body }) => {
   if (await db.get('SELECT 1 x FROM users WHERE username=?', [username])) throw bad('Такой логин уже есть');
   if (String(body.password || '').length < 6) throw bad('Пароль: минимум 6 символов');
   const role = ROLES.includes(body.role) ? body.role : 'manager';
+  const avatar = avatarOf(body.avatar);
   await setPassword(username, String(body.password), role, txt(body.name, 80));
+  await db.run('UPDATE users SET phone=?, position=?, avatar=? WHERE username=?', [txt(body.phone, 40), txt(body.position, 80), avatar, username]);
   return db.get(`SELECT ${USER_COLS} FROM users WHERE username=?`, [username]);
 }, 'admin');
 route('PUT', '/api/users/:id', async ({ params, body, user }) => {
@@ -208,7 +242,9 @@ route('PUT', '/api/users/:id', async ({ params, body, user }) => {
     if (String(body.password).length < 6) throw bad('Пароль: минимум 6 символов');
     await setPassword(u.username, String(body.password));
   }
-  await db.run('UPDATE users SET name=?, role=?, active=? WHERE id=?', [body.name === undefined ? u.name : txt(body.name, 80), role, active, id]);
+  const pick = (k, max) => (body[k] === undefined ? u[k] : txt(body[k], max));
+  await db.run('UPDATE users SET name=?, role=?, active=?, phone=?, position=?, avatar=? WHERE id=?',
+    [pick('name', 80), role, active, pick('phone', 40), pick('position', 80), body.avatar === undefined ? u.avatar : avatarOf(body.avatar), id]);
   // отключили или сменили пароль — выкидываем из системы на всех устройствах
   if (!active || (body.password && id !== user.id)) await db.run('DELETE FROM sessions WHERE user_id=?', [id]);
   return db.get(`SELECT ${USER_COLS} FROM users WHERE id=?`, [id]);
@@ -449,7 +485,7 @@ route('GET', '/api/backup', async () => {
   }
   // PostgreSQL: все данные одним JSON-файлом (без паролей и сессий)
   const dump = { created: nowStr(), version: 1 };
-  dump.users = await db.all('SELECT id, username, name, role, active FROM users ORDER BY id');
+  dump.users = await db.all('SELECT id, username, name, role, active, phone, position, created_at, last_login FROM users ORDER BY id');
   for (const t of ['halls', 'clients', 'bookings', 'payments', 'expenses']) dump[t] = await db.all(`SELECT * FROM ${t} ORDER BY id`);
   return { raw: JSON.stringify(dump, null, 1), type: 'application/json; charset=utf-8', filename: `toyxona-backup-${todayStr()}.json` };
 }, 'admin');

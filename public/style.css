@@ -245,6 +245,44 @@ label { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600
   #toast { bottom: 100px; }
 }
 @keyframes sheet { from { transform: translateY(40px); opacity: .6; } }
+/* ---------- профиль и аватары ---------- */
+[hidden] { display: none !important; }
+img.av, img.uav, img.pav { object-fit: cover; display: block; }
+.me-link { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; border-radius: 10px; }
+.me:has(.me-link.on) { background: rgba(255,255,255,.11); box-shadow: inset 0 0 0 1px rgba(195,154,74,.35); }
+.me-link:hover .who b { color: #f1d79b; }
+.uav { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, #fff); }
+.uav.lg { width: 56px; height: 56px; font-size: 19px; }
+.top-av { display: none; text-decoration: none; }
+.top-av .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #2a1526; background: linear-gradient(135deg, #f1d79b, var(--gold)); box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(42,21,38,.18); }
+.me-card { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; transition: box-shadow .15s, transform .15s; }
+.me-card:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(42,21,38,.09); }
+.me-card b { font-size: 16px; }
+.av-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.btn svg, .tag svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.prof-hero { display: flex; align-items: center; gap: 28px; padding: 28px; position: relative; overflow: hidden;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--gold) 16%, #fff) 0%, #fff 55%); }
+.prof-hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); pointer-events: none; }
+.prof-av { position: relative; flex: none; }
+.pav { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-size: 44px; color: #2a1526;
+  background: linear-gradient(135deg, #f1d79b, var(--gold)); box-shadow: 0 0 0 4px #fff, 0 0 0 5px color-mix(in srgb, var(--gold) 55%, transparent), 0 12px 30px rgba(42,21,38,.18); }
+.pav-btn { position: absolute; right: 2px; bottom: 2px; width: 36px; height: 36px; margin: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  color: #fff; background: linear-gradient(135deg, var(--brand-2), var(--brand)); box-shadow: 0 0 0 3px #fff, 0 4px 10px rgba(42,21,38,.25); transition: transform .15s; }
+.pav-btn:hover { transform: scale(1.08); }
+.pav-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.prof-info { min-width: 0; position: relative; z-index: 1; }
+.prof-info h2 { font-family: var(--serif); font-size: 28px; margin: 0 0 4px; color: var(--brand-ink); }
+.prof-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text); background: #fff; border: 1px solid var(--line); text-decoration: none; }
+.tag.gold { color: #7a5a1c; background: color-mix(in srgb, var(--gold) 14%, #fff); border-color: color-mix(in srgb, var(--gold) 35%, #fff); }
+@media (max-width: 860px) {
+  .top-av { display: block; }
+  .prof-hero { flex-direction: column; text-align: center; gap: 16px; padding: 24px 18px; }
+  .prof-tags, .prof-hero .row { justify-content: center; }
+  .pav { width: 104px; height: 104px; font-size: 38px; }
+  .g3 { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media print {
   body * { visibility: hidden; }

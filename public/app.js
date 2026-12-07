@@ -10,6 +10,25 @@ const money = (n) => Math.round(n || 0).toLocaleString('ru-RU') + ' ' + t('су�
 const moneyBig = (n) => `${Math.round(n || 0).toLocaleString('ru-RU')} <small>${t('сум')}</small>`;
 const stat = (ic, label, value, sub = '', cls = '') => `<div class="card stat ${cls}"><div class="ic">${icon(ic)}</div><div class="l">${label}</div><div class="v ${cls === 'ok' || cls === 'err' ? cls : ''}">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
 const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+// аватар: фото, если есть, иначе инициалы
+const avatar = (name, src, cls = 'av') => (src ? `<img class="${cls}" src="${esc(src)}" alt="">` : `<div class="${cls}">${esc(initials(name))}</div>`);
+const fmtWhen = (s) => (s ? `${fmtDate(s.slice(0, 10))}${s.length > 10 ? ', ' + s.slice(11, 16) : ''}` : '—');
+// уменьшаем фото в браузере до 256×256 (обрезка по центру) — в базу уходит ~20 КБ
+function readAvatar(file) {
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) return rej(new Error(t('Выберите изображение')));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const n = 256, c = document.createElement('canvas'), k = Math.min(img.naturalWidth, img.naturalHeight);
+      c.width = c.height = n;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);
+      g.drawImage(img, (img.naturalWidth - k) / 2, (img.naturalHeight - k) / 2, k, k, 0, 0, n, n);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error(t('Не удалось прочитать изображение'))); };
+    img.src = url;
+  });
+}
 const longDate = (d = new Date()) => (LANG === 'uz' ? `${d.getDate()}-${UZ_MONTHS[d.getMonth()]}, ${d.getFullYear()}` : d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }));
 // Названия месяцев по-узбекски задаём сами: браузеры часто не знают их и пишут «M12»
 const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
@@ -42,6 +61,10 @@ Object.assign(ICONS, {
   alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/>',
   out2: '<path d="M21 12H9M17 8l4 4-4 4"/><path d="M13 4H6a2 2 0 00-2 2v12a2 2 0 002 2h7"/>',
   ring: '<circle cx="9" cy="14" r="6"/><circle cx="15" cy="14" r="6"/><path d="M10 4l2 3 2-3"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',
 });
 const icon = (n) => `<svg viewBox="0 0 24 24">${ICONS[n]}</svg>`;
 const NAV = [['dashboard', 'Главная', 'home'], ['calendar', 'Календарь', 'cal'], ['bookings', 'Брони', 'list'], ['clients', 'Клиенты', 'users'], ['finance', 'Финансы', 'money', true], ['settings', 'Настройки', 'cog']];
@@ -50,7 +73,7 @@ const isAdmin = () => S.role === 'admin';
 const navItems = () => NAV.filter((n) => !n[3] || isAdmin());
 
 /* ---------- state & api ---------- */
-const S = { token: localStorage.getItem('token') || '', user: '', role: '', userId: 0, halls: [], calMonth: today().slice(0, 7), finMonth: today().slice(0, 7), calHall: '', bookFilter: { q: '', status: '', hall_id: '', period: 'upcoming' } };
+const S = { token: localStorage.getItem('token') || '', user: '', role: '', userId: 0, me: {}, halls: [], calMonth: today().slice(0, 7), finMonth: today().slice(0, 7), calHall: '', bookFilter: { q: '', status: '', hall_id: '', period: 'upcoming' } };
 
 async function api(method, url, body, raw) {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token }, body: body ? JSON.stringify(body) : undefined });
@@ -119,13 +142,13 @@ function renderShell() {
   $('#app').innerHTML = `<div class="shell">
     <aside class="side"><div class="brand"><img src="/icon.svg" alt=""><div><b>Toyxona</b><small>CRM</small></div></div>
       <nav class="nav">${navItems().map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}${t(l)}</a>`).join('')}</nav>
-      <div class="spacer"></div><div class="me"><div class="av">${esc(initials(S.user))}</div><div class="who"><b>${esc(S.user)}</b><span>${t(ROLES[S.role] || S.role)}</span></div><button class="out" id="logout" title="${t('Выйти')}" aria-label="${t('Выйти')}">${icon('out2')}</button></div></aside>
+      <div class="spacer"></div><div class="me"><a class="me-link" href="#/profile" data-k="profile" title="${t('Мой профиль')}">${avatar(S.user, S.me.avatar)}<div class="who"><b>${esc(S.user)}</b><span>${esc(S.me.position || t(ROLES[S.role] || S.role))}</span></div></a><button class="out" id="logout" title="${t('Выйти')}" aria-label="${t('Выйти')}">${icon('out2')}</button></div></aside>
     <main class="main" id="view"></main></div>
     <nav class="mobbar">${navItems().map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}${t(l)}</a>`).join('')}</nav>`;
   $('#logout').addEventListener('click', (e) => { e.preventDefault(); doLogout(); });
 }
 
-const VIEWS = { dashboard: viewDashboard, calendar: viewCalendar, bookings: viewBookings, clients: viewClients, finance: viewFinance, settings: viewSettings };
+const VIEWS = { dashboard: viewDashboard, calendar: viewCalendar, bookings: viewBookings, clients: viewClients, finance: viewFinance, settings: viewSettings, profile: viewProfile };
 async function router() {
   if (!S.token) return;
   const key = (location.hash.replace(/^#\//, '') || 'dashboard').split('?')[0];
@@ -138,7 +161,7 @@ async function router() {
 }
 window.addEventListener('hashchange', router);
 const refresh = () => router();
-const head = (title, right = '', { kicker = '', lead = '' } = {}) => `<div class="topbar"><div>${kicker ? `<div class="kicker">${kicker}</div>` : ''}<h1>${title}</h1>${lead ? `<div class="lead">${lead}</div>` : ''}</div><div class="row">${right}${langSwitch()}</div></div>`;
+const head = (title, right = '', { kicker = '', lead = '' } = {}) => `<div class="topbar"><div>${kicker ? `<div class="kicker">${kicker}</div>` : ''}<h1>${title}</h1>${lead ? `<div class="lead">${lead}</div>` : ''}</div><div class="row">${right}${langSwitch()}<a href="#/profile" class="top-av" title="${t('Мой профиль')}">${avatar(S.user, S.me.avatar)}</a></div></div>`;
 const badge = (s) => `<span class="badge b-${s}">${t(STATUS[s])}</span>`;
 
 /* ---------- dashboard ---------- */
@@ -417,30 +440,21 @@ async function viewFinance(v) {
 
 /* ---------- settings ---------- */
 async function viewSettings(v) {
-  const pwCard = `<div class="card"><h3>${t('Смена пароля')}</h3><form id="pw"><div class="field"><label>${t('Текущий пароль')}</label><input type="password" name="old" autocomplete="current-password" required></div>
-      <div class="field"><label>${t('Новый пароль (от 6 символов)')}</label><input type="password" name="new" autocomplete="new-password" minlength="6" required></div><button class="btn">${t('Сменить пароль')}</button></form></div>`;
-  const meCard = `<div class="card"><h3>${esc(S.user)}</h3><p class="sub" style="margin-top:0">${t(ROLES[S.role] || S.role)}</p><button class="btn line" id="lo">${t('Выйти')}</button></div>`;
-  const bindCommon = () => {
-    $('#pw').addEventListener('submit', guard(async (e) => { e.preventDefault(); await api('POST', '/api/password', Object.fromEntries(new FormData(e.target))); e.target.reset(); toast(t('Пароль изменён')); }));
-    $('#lo').onclick = doLogout;
-  };
-  if (!isAdmin()) { v.innerHTML = head(t('Настройки')) + `<div class="grid g2">${pwCard}${meCard}</div>`; return bindCommon(); }
+  const meCard = `<a class="card me-card" href="#/profile">${avatar(S.user, S.me.avatar, 'uav lg')}<div style="flex:1;min-width:0"><b>${esc(S.user)}</b><div class="sub">${esc(S.me.position || t(ROLES[S.role] || S.role))} · @${esc(S.me.username || '')}</div></div><span class="btn line sm">${t('Мой профиль')} →</span></a>`;
+  if (!isAdmin()) { v.innerHTML = head(t('Настройки')) + meCard; return; }
   const [halls, users] = await Promise.all([api('GET', '/api/halls'), api('GET', '/api/users')]);
   S.halls = halls;
-  v.innerHTML = head(t('Настройки')) + `
-  <div class="card"><h3>${t('Залы')} <button class="btn sm" id="nh">${t('+ Зал')}</button></h3>
+  v.innerHTML = head(t('Настройки')) + meCard + `
+  <div class="card" style="margin-top:16px"><h3>${t('Залы')} <button class="btn sm" id="nh">${t('+ Зал')}</button></h3>
     <table class="table"><thead><tr><th>${t('Название')}</th><th class="num">${t('Вместимость')}</th><th class="num">${t('Цена за гостя')}</th><th></th></tr></thead><tbody>${halls.map((h) =>
       `<tr><td><span class="hall-dot" style="background:${esc(h.color)}"></span><b>${esc(h.name)}</b></td><td class="num">${h.capacity}</td><td class="num">${money(h.price_per_guest)}</td><td class="num"><button class="btn ghost sm" data-eh="${h.id}">${t('Изменить')}</button></td></tr>`).join('')}</tbody></table></div>
   <div class="card" style="margin-top:16px"><h3>${t('Сотрудники')} <button class="btn sm" id="nu">${t('+ Сотрудник')}</button></h3>
     <p class="sub" style="margin-top:0">${t('Менеджер видит календарь, брони и клиентов, принимает оплаты. Не видит финансы и настройки, не может ничего удалять.')}</p>
-    <table class="table"><thead><tr><th>${t('Имя')}</th><th>${t('Логин')}</th><th>${t('Роль')}</th><th></th></tr></thead><tbody>${users.map((u) =>
-      `<tr style="${u.active ? '' : 'opacity:.5'}"><td><b>${esc(u.name || u.username)}</b>${u.active ? '' : ` <span class="sub">(${t('отключён')})</span>`}</td><td>${esc(u.username)}</td><td>${t(ROLES[u.role] || u.role)}</td><td class="num"><button class="btn ghost sm" data-eu="${u.id}">${t('Изменить')}</button></td></tr>`).join('')}</tbody></table></div>
+    <table class="table"><thead><tr><th>${t('Имя')}</th><th>${t('Логин')}</th><th>${t('Роль')}</th><th>${t('Последний вход')}</th><th></th></tr></thead><tbody>${users.map((u) =>
+      `<tr style="${u.active ? '' : 'opacity:.5'}"><td><div class="row" style="gap:10px;flex-wrap:nowrap">${avatar(u.name || u.username, u.avatar, 'uav')}<div><b>${esc(u.name || u.username)}</b>${u.active ? '' : ` <span class="sub">(${t('отключён')})</span>`}<div class="sub">${esc([u.position, u.phone].filter(Boolean).join(' · '))}</div></div></div></td><td>${esc(u.username)}</td><td>${t(ROLES[u.role] || u.role)}</td><td class="sub">${fmtWhen(u.last_login)}</td><td class="num"><button class="btn ghost sm" data-eu="${u.id}">${t('Изменить')}</button></td></tr>`).join('')}</tbody></table></div>
   <div class="grid g2" style="margin-top:16px">
-    ${pwCard}
     <div class="card"><h3>${t('Данные')}</h3><p class="sub" style="margin-top:0">${t('Резервная копия — файл базы данных. Делайте её регулярно и храните отдельно от компьютера.')}</p>
-      <button class="btn ghost" id="bk">${t('Скачать резервную копию')}</button></div></div>
-  <div class="grid g2" style="margin-top:16px">${meCard}</div>`;
-  bindCommon();
+      <button class="btn ghost" id="bk">${t('Скачать резервную копию')}</button></div></div>`;
   $('#nu').onclick = () => userForm();
   v.querySelectorAll('[data-eu]').forEach((b) => (b.onclick = () => userForm(users.find((u) => u.id == b.dataset.eu))));
   $('#nh').onclick = () => hallForm();
@@ -469,8 +483,14 @@ function hallForm(h = {}) {
 
 function userForm(u = {}) {
   const self = u.id === S.userId;
+  let av = u.avatar || '';
   openModal(`<h2>${u.id ? t('Изменить сотрудника') : t('Новый сотрудник')}</h2><form id="uf">
+    <div class="av-row"><span id="avp">${avatar(u.name || u.username || '?', av, 'uav lg')}</span>
+      <label class="btn line sm" style="margin:0">${icon('camera')}${t('Загрузить фото')}<input type="file" accept="image/*" id="avf" hidden></label>
+      <button type="button" class="btn ghost sm" id="avx" ${av ? '' : 'hidden'}>${t('Убрать')}</button></div>
     <div class="field"><label>${t('Имя')}</label><input name="name" value="${esc(u.name || '')}" placeholder="${t('Например: Dilnoza')}"></div>
+    <div class="f2"><div class="field"><label>${t('Должность')}</label><input name="position" value="${esc(u.position || '')}" placeholder="${t('Например: менеджер по продажам')}"></div>
+      <div class="field"><label>${t('Телефон')}</label><input name="phone" type="tel" value="${esc(u.phone || '')}" placeholder="+998"></div></div>
     <div class="f2"><div class="field"><label>${t('Логин')}</label><input name="username" value="${esc(u.username || '')}" ${u.id ? 'disabled' : 'required pattern="[a-zA-Z0-9._]{3,30}"'} autocomplete="off"></div>
       <div class="field"><label>${t('Роль')}</label><select name="role" ${self ? 'disabled' : ''}>${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${(u.role || 'manager') === k ? 'selected' : ''}>${t(l)}</option>`).join('')}</select></div></div>
     <div class="field"><label>${u.id ? t('Новый пароль (если нужно сменить)') : t('Пароль (от 6 символов)')}</label><input name="password" type="password" minlength="6" autocomplete="new-password" ${u.id ? '' : 'required'}></div>
@@ -478,24 +498,78 @@ function userForm(u = {}) {
     <div class="actions"><button type="button" class="btn line" data-a="x">${t('Отмена')}</button><button class="btn">${t('Сохранить')}</button></div></form>`, {
     small: true, onMount: (m) => {
       $('[data-a=x]', m).onclick = closeModal;
+      const showAv = () => { $('#avp', m).innerHTML = avatar($('[name=name]', m).value || u.username || '?', av, 'uav lg'); $('#avx', m).hidden = !av; };
+      $('#avf', m).onchange = guard(async (e) => { av = await readAvatar(e.target.files[0]); e.target.value = ''; showAv(); });
+      $('#avx', m).onclick = () => { av = ''; showAv(); };
       $('#uf', m).addEventListener('submit', guard(async (e) => {
-        e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target));
+        e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target)); fd.avatar = av;
         if (u.id) {
-          const body = { name: fd.name };
+          const body = { name: fd.name, phone: fd.phone, position: fd.position, avatar: av };
           if (!self) { body.role = fd.role; body.active = !!fd.active; }
           if (fd.password) body.password = fd.password;
           await api('PUT', '/api/users/' + u.id, body);
         } else await api('POST', '/api/users', fd);
-        closeModal(); toast(t('Сохранено')); refresh();
+        closeModal(); toast(t('Сохранено'));
+        if (self) await loadMe(); else refresh();
       }));
     },
   });
 }
 
+/* ---------- profile ---------- */
+async function loadMe() {
+  const me = await api('GET', '/api/me');
+  S.me = me; S.user = me.name || me.username; S.role = me.role; S.userId = me.id;
+  renderShell(); router();
+}
+async function viewProfile(v) {
+  const [me, st] = await Promise.all([api('GET', '/api/me'), api('GET', '/api/me/stats')]);
+  S.me = me;
+  const name = me.name || me.username;
+  v.innerHTML = head(t('Мой профиль'), '', { kicker: esc(t(ROLES[me.role] || me.role)) }) + `
+  <div class="card prof-hero">
+    <div class="prof-av">${avatar(name, me.avatar, 'pav')}
+      <label class="pav-btn" title="${t('Сменить фото')}" aria-label="${t('Сменить фото')}">${icon('camera')}<input type="file" accept="image/*" id="avf" hidden></label></div>
+    <div class="prof-info">
+      <h2>${esc(name)}</h2>
+      <div class="sub">@${esc(me.username)}${me.position ? ' · ' + esc(me.position) : ''}</div>
+      <div class="prof-tags"><span class="tag gold">${icon('user')}${t(ROLES[me.role] || me.role)}</span>${me.phone ? `<a class="tag" href="tel:${esc(me.phone.replace(/[^+\d]/g, ''))}">${icon('phone')}${esc(me.phone)}</a>` : ''}${me.created_at ? `<span class="tag">${icon('cal')}${t('В системе с {0}', fmtDate(me.created_at.slice(0, 10)))}</span>` : ''}</div>
+      <div class="row" style="gap:8px;margin-top:14px">
+        <label class="btn sm" style="margin:0">${icon('camera')}${me.avatar ? t('Сменить фото') : t('Загрузить фото')}<input type="file" accept="image/*" id="avf2" hidden></label>
+        ${me.avatar ? `<button class="btn ghost sm" id="avdel">${t('Удалить фото')}</button>` : ''}</div>
+    </div>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    ${stat('list', t('Мои брони за месяц'), st.bookings_month, t('всего: {0}', st.bookings_all), 'gold')}
+    ${stat('wallet', t('Принято оплат за месяц'), moneyBig(st.paid_month), t('платежей: {0}', st.payments_month), 'ok')}
+    ${stat('clock', t('Последний вход'), `<span style="font-size:20px">${fmtWhen(me.last_login)}</span>`, fmtMonth(st.month))}
+  </div>
+  <div class="grid g2 eq" style="margin-top:16px">
+    <div class="card"><h3>${t('Личные данные')}</h3><form id="pf">
+      <div class="field"><label>${t('Имя')}</label><input name="name" value="${esc(me.name || '')}" placeholder="${esc(me.username)}"></div>
+      <div class="f2"><div class="field"><label>${t('Телефон')}</label><input name="phone" type="tel" value="${esc(me.phone || '')}" placeholder="+998"></div>
+        <div class="field"><label>${t('Должность')}</label><input name="position" value="${esc(me.position || '')}" placeholder="${t('Например: менеджер по продажам')}"></div></div>
+      <button class="btn">${t('Сохранить')}</button></form></div>
+    <div class="card"><h3>${t('Смена пароля')}</h3><form id="pw"><div class="field"><label>${t('Текущий пароль')}</label><input type="password" name="old" autocomplete="current-password" required></div>
+      <div class="field"><label>${t('Новый пароль (от 6 символов)')}</label><input type="password" name="new" autocomplete="new-password" minlength="6" required></div><button class="btn">${t('Сменить пароль')}</button></form></div>
+  </div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn line" id="lo">${icon('out2')}${t('Выйти')}</button></div>`;
+  const saveAvatar = guard(async (e) => {
+    const a = await readAvatar(e.target.files[0]); e.target.value = '';
+    await api('PUT', '/api/me', { avatar: a }); toast(t('Фото обновлено')); loadMe();
+  });
+  $('#avf').onchange = saveAvatar; $('#avf2').onchange = saveAvatar;
+  const del = $('#avdel');
+  if (del) del.onclick = guard(async () => { await api('PUT', '/api/me', { avatar: '' }); toast(t('Фото удалено')); loadMe(); });
+  $('#pf').addEventListener('submit', guard(async (e) => { e.preventDefault(); await api('PUT', '/api/me', Object.fromEntries(new FormData(e.target))); toast(t('Сохранено')); loadMe(); }));
+  $('#pw').addEventListener('submit', guard(async (e) => { e.preventDefault(); await api('POST', '/api/password', Object.fromEntries(new FormData(e.target))); e.target.reset(); toast(t('Пароль изменён')); }));
+  $('#lo').onclick = doLogout;
+}
+
 /* ---------- boot ---------- */
 async function boot() {
   if (!S.token) return renderLogin();
-  try { const me = await api('GET', '/api/me'); S.user = me.name || me.username; S.role = me.role; S.userId = me.id; } catch { return renderLogin(); }
+  try { const me = await api('GET', '/api/me'); S.me = me; S.user = me.name || me.username; S.role = me.role; S.userId = me.id; } catch { return renderLogin(); }
   renderShell(); router();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
