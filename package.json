@@ -1,0 +1,9 @@
+{
+  "name": "toyxona-crm",
+  "version": "1.0.0",
+  "description": "CRM для свадебных залов: брони, календарь, клиенты, оплаты, финансы",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=22.5" },
+  "license": "UNLICENSED"
+}

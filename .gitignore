@@ -1,0 +1,9 @@
+# база с данными клиентов — никогда не коммитить
+data/*
+!data/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+node_modules/
+.env
+.claude/settings.local.json
