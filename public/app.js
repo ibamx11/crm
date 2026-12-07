@@ -7,6 +7,10 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const today = () => ymd(new Date());
 const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const money = (n) => Math.round(n || 0).toLocaleString('ru-RU') + ' ' + t('сум');
+const moneyBig = (n) => `${Math.round(n || 0).toLocaleString('ru-RU')} <small>${t('сум')}</small>`;
+const stat = (ic, label, value, sub = '', cls = '') => `<div class="card stat ${cls}"><div class="ic">${icon(ic)}</div><div class="l">${label}</div><div class="v ${cls === 'ok' || cls === 'err' ? cls : ''}">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const longDate = (d = new Date()) => (LANG === 'uz' ? `${d.getDate()}-${UZ_MONTHS[d.getMonth()]}, ${d.getFullYear()}` : d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }));
 // Названия месяцев по-узбекски задаём сами: браузеры часто не знают их и пишут «M12»
 const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const UZ_MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
@@ -30,6 +34,15 @@ const ICONS = {
   money: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>',
   cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
 };
+Object.assign(ICONS, {
+  out: '<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  wallet: '<path d="M3 7.5A2.5 2.5 0 015.5 5H18a2 2 0 012 2v1"/><rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M16.5 14h.01"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/>',
+  out2: '<path d="M21 12H9M17 8l4 4-4 4"/><path d="M13 4H6a2 2 0 00-2 2v12a2 2 0 002 2h7"/>',
+  ring: '<circle cx="9" cy="14" r="6"/><circle cx="15" cy="14" r="6"/><path d="M10 4l2 3 2-3"/>',
+});
 const icon = (n) => `<svg viewBox="0 0 24 24">${ICONS[n]}</svg>`;
 const NAV = [['dashboard', 'Главная', 'home'], ['calendar', 'Календарь', 'cal'], ['bookings', 'Брони', 'list'], ['clients', 'Клиенты', 'users'], ['finance', 'Финансы', 'money', true], ['settings', 'Настройки', 'cog']];
 const ROLES = { admin: 'Администратор', manager: 'Менеджер' };
@@ -90,7 +103,7 @@ const confirmBox = (text, okLabel = t('Удалить')) => new Promise((res) =>
 function renderLogin() {
   $('#app').innerHTML = `<div class="login"><form class="card" id="lf">
     <div class="row" style="justify-content:flex-end;margin:-12px -12px 4px 0">${langSwitch()}</div>
-    <img src="/icon.svg" alt=""><h1>Toyxona CRM</h1><div class="sub">${t('Войдите, чтобы продолжить')}</div>
+    <img src="/icon.svg" alt=""><h1>Toyxona</h1><div class="orn">✦ CRM ✦</div><div class="sub">${t('Войдите, чтобы продолжить')}</div>
     <div class="field"><label>${t('Логин')}</label><input name="username" autocomplete="username" value="admin" required></div>
     <div class="field"><label>${t('Пароль')}</label><input name="password" type="password" autocomplete="current-password" required></div>
     <button class="btn" style="width:100%;justify-content:center">${t('Войти')}</button></form></div>`;
@@ -104,9 +117,9 @@ function renderLogin() {
 }
 function renderShell() {
   $('#app').innerHTML = `<div class="shell">
-    <aside class="side"><div class="brand"><img src="/icon.svg" alt="">Toyxona CRM</div>
+    <aside class="side"><div class="brand"><img src="/icon.svg" alt=""><div><b>Toyxona</b><small>CRM</small></div></div>
       <nav class="nav">${navItems().map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}${t(l)}</a>`).join('')}</nav>
-      <div class="spacer"></div><nav class="nav"><a href="#" id="logout">${icon('cog')}${t('Выйти ({0})', esc(S.user))}</a></nav></aside>
+      <div class="spacer"></div><div class="me"><div class="av">${esc(initials(S.user))}</div><div class="who"><b>${esc(S.user)}</b><span>${t(ROLES[S.role] || S.role)}</span></div><button class="out" id="logout" title="${t('Выйти')}" aria-label="${t('Выйти')}">${icon('out2')}</button></div></aside>
     <main class="main" id="view"></main></div>
     <nav class="mobbar">${navItems().map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}${t(l)}</a>`).join('')}</nav>`;
   $('#logout').addEventListener('click', (e) => { e.preventDefault(); doLogout(); });
@@ -125,7 +138,7 @@ async function router() {
 }
 window.addEventListener('hashchange', router);
 const refresh = () => router();
-const head = (title, right = '') => `<div class="topbar"><div><h1>${title}</h1></div><div class="row">${right}${langSwitch()}</div></div>`;
+const head = (title, right = '', { kicker = '', lead = '' } = {}) => `<div class="topbar"><div>${kicker ? `<div class="kicker">${kicker}</div>` : ''}<h1>${title}</h1>${lead ? `<div class="lead">${lead}</div>` : ''}</div><div class="row">${right}${langSwitch()}</div></div>`;
 const badge = (s) => `<span class="badge b-${s}">${t(STATUS[s])}</span>`;
 
 /* ---------- dashboard ---------- */
@@ -142,12 +155,11 @@ function bindOpen(root) { root.querySelectorAll('[data-open]').forEach((el) => e
 async function viewDashboard(v) {
   const d = await api('GET', '/api/dashboard');
   const m = d.month;
-  v.innerHTML = head(t('Главная'), `<button class="btn" id="nb">${t('+ Новая бронь')}</button>`) + `
+  v.innerHTML = head(t('Добро пожаловать, {0}', esc(S.user)), `<button class="btn" id="nb">${t('+ Новая бронь')}</button>`, { kicker: esc(longDate()) }) + `
   <div class="grid ${m ? 'g4' : 'g2'}">
-    <div class="card stat"><div class="l">${t('Ближайшие 30 дней')}</div><div class="v">${d.upcoming_count}</div><div class="sub">${t('заявок: {0}', d.leads)}</div></div>
-    ${m ? `<div class="card stat"><div class="l">${t('Поступления за месяц')}</div><div class="v ok">${money(m.income)}</div><div class="sub">${fmtMonth(m.month)}</div></div>
-    <div class="card stat"><div class="l">${t('Прибыль за месяц')}</div><div class="v ${m.profit < 0 ? 'err' : ''}">${money(m.profit)}</div><div class="sub">${t('расходы {0}', money(m.expenses))}</div></div>` : ''}
-    <div class="card stat"><div class="l">${t('Ждём оплат')}</div><div class="v err">${money(d.debt_total)}</div><div class="sub">${t('по подтверждённым')}</div></div>
+    ${stat('cal', t('Ближайшие 30 дней'), d.upcoming_count, t('заявок: {0}', d.leads), 'gold')}
+    ${m ? stat('wallet', t('Поступления за месяц'), moneyBig(m.income), fmtMonth(m.month), 'ok') + stat('trend', t('Прибыль за месяц'), moneyBig(m.profit), t('расходы {0}', money(m.expenses)), m.profit < 0 ? 'err' : '') : ''}
+    ${stat('alert', t('Ждём оплат'), moneyBig(d.debt_total), t('по подтверждённым'), d.debt_total > 0 ? 'err' : 'ok')}
   </div>
   <div class="grid g2" style="margin-top:16px">
     <div>
@@ -172,12 +184,12 @@ async function viewCalendar(v) {
   let cells = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => `<div class="dow">${t(d)}</div>`).join('');
   for (let i = 0; i < offset; i++) cells += '<div></div>';
   for (let d = 1; d <= days; d++) {
-    const ds = `${m}-${pad(d)}`, items = byDay[ds] || [];
-    cells += `<div class="day ${ds === today() ? 'today' : ''}" data-d="${ds}"><div class="n"><span>${d}</span></div>${items.map((b) =>
-      `<span class="chip ${b.status}" data-open="${b.id}" style="background:${esc(b.hall_color)}" title="${esc(b.client_name)} · ${esc(b.hall_name)} · ${t(SLOTS[b.slot])}">${b.slot === 'day' ? '☀' : b.slot === 'evening' ? '☾' : '●'} <span class="cn">${esc(b.client_name)}</span></span>`).join('')}</div>`;
+    const ds = `${m}-${pad(d)}`, items = byDay[ds] || [], dow = (offset + d - 1) % 7;
+    cells += `<div class="day ${ds === today() ? 'today' : ''} ${dow >= 5 ? 'we' : ''} ${items.length ? 'busy' : ''}" data-d="${ds}"><div class="n"><span>${d}</span></div>${items.map((b) =>
+      `<span class="chip ${b.status}" data-open="${b.id}" style="--c:${esc(b.hall_color)}" title="${esc(b.client_name)} · ${esc(b.hall_name)} · ${t(SLOTS[b.slot])}">${b.slot === 'day' ? '☀' : b.slot === 'evening' ? '☾' : '●'} <span class="cn">${esc(b.client_name)}</span></span>`).join('')}</div>`;
   }
   v.innerHTML = head(t('Календарь'), `<button class="btn" id="nb">${t('+ Новая бронь')}</button>`) + `<div class="card">
-    <div class="row between" style="margin-bottom:14px"><div class="row"><button class="btn line sm" id="pm">‹</button><h3 style="min-width:150px;text-align:center;display:block">${fmtMonth(m)}</h3><button class="btn line sm" id="nm">›</button><button class="btn ghost sm" id="tm">${t('Сегодня')}</button></div>
+    <div class="cal-head"><div class="row"><button class="btn line sm" id="pm" aria-label="‹">‹</button><h3>${fmtMonth(m)}</h3><button class="btn line sm" id="nm" aria-label="›">›</button><button class="btn ghost sm" id="tm">${t('Сегодня')}</button></div>
     <select id="hf" style="width:auto"><option value="">${t('Все залы')}</option>${halls.map((h) => `<option value="${h.id}" ${S.calHall == h.id ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}</select></div>
     <div class="cal">${cells}</div>
     <div class="legend">${halls.map((h) => `<span><span class="hall-dot" style="background:${esc(h.color)}"></span>${esc(h.name)}</span>`).join('')}<span>${t('☀ день')}</span><span>${t('☾ вечер')}</span><span>${t('● весь день')}</span><span>${t('пунктир — заявка')}</span></div></div>`;
@@ -236,7 +248,7 @@ const showBooking = guard(async (id) => {
       ${b.note ? `<dt>${t('Заметка')}</dt><dd>${esc(b.note)}</dd>` : ''}
       ${b.created_by_name ? `<dt>${t('Создал(а)')}</dt><dd>${esc(b.created_by_name)}</dd>` : ''}
     </dl>
-    <div class="card" style="box-shadow:none;border:1px solid var(--line);padding:14px">
+    <div class="pay-box">
       <div class="row between"><b>${t('Оплачено {0}', money(b.paid))}</b><b class="${left > 0 ? 'err-t' : 'ok-t'}">${left > 0 ? t('Остаток {0}', money(left)) : left < 0 ? t('Переплата {0}', money(-left)) : t('Оплачено полностью')}</b></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
       <div style="margin-top:10px">${b.payments.map((p) => `<div class="row between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${fmtDate(p.date)} · ${t(METHODS[p.method])}${p.note ? ' · ' + esc(t(p.note)) : ''}${p.created_by_name ? ' · ' + esc(p.created_by_name) : ''}</span><span><b>${money(p.amount)}</b>${isAdmin() ? ` <button class="btn danger sm" data-delpay="${p.id}" title="${t('Удалить платёж')}">✕</button>` : ''}</span></div>`).join('') || `<div class="sub">${t('Платежей пока нет')}</div>`}</div>
@@ -378,12 +390,12 @@ async function viewFinance(v) {
   const m = S.finMonth;
   const [f, exp] = await Promise.all([api('GET', '/api/finance?month=' + m), api('GET', '/api/expenses?month=' + m)]);
   v.innerHTML = head(t('Финансы'), `<button class="btn" id="ne">${t('+ Расход')}</button>`) + `
-  <div class="row" style="margin-bottom:14px"><button class="btn line sm" id="pm">‹</button><b style="min-width:150px;text-align:center">${fmtMonth(m)}</b><button class="btn line sm" id="nm">›</button></div>
+  <div class="cal-head" style="justify-content:flex-start"><div class="row"><button class="btn line sm" id="pm" aria-label="‹">‹</button><h3>${fmtMonth(m)}</h3><button class="btn line sm" id="nm" aria-label="›">›</button></div></div>
   <div class="grid g4">
-    <div class="card stat"><div class="l">${t('Поступления')}</div><div class="v ok">${money(f.income)}</div></div>
-    <div class="card stat"><div class="l">${t('Расходы')}</div><div class="v">${money(f.expenses)}</div></div>
-    <div class="card stat"><div class="l">${t('Прибыль')}</div><div class="v ${f.profit < 0 ? 'err' : 'ok'}">${money(f.profit)}</div></div>
-    <div class="card stat"><div class="l">${t('Мероприятий')}</div><div class="v">${f.events}</div><div class="sub">${t('на {0}', money(f.events_sum))}</div></div>
+    ${stat('wallet', t('Поступления'), moneyBig(f.income), '', 'ok')}
+    ${stat('money', t('Расходы'), moneyBig(f.expenses))}
+    ${stat('trend', t('Прибыль'), moneyBig(f.profit), '', f.profit < 0 ? 'err' : 'ok')}
+    ${stat('ring', t('Мероприятий'), f.events, t('на {0}', money(f.events_sum)), 'gold')}
   </div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h3>${t('Платежи')}</h3>${f.payments.length ? `<table class="table"><tbody>${f.payments.map((p) => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.client_name)}<div class="sub">${t(METHODS[p.method])}${p.note ? ' · ' + esc(t(p.note)) : ''}</div></td><td class="num ok-t"><b>+${money(p.amount)}</b></td></tr>`).join('')}</tbody></table>` : `<div class="empty">${t('Платежей нет')}</div>`}</div>

@@ -7,7 +7,7 @@ const LOCALE = () => (LANG === 'uz' ? 'uz-Latn-UZ' : 'ru-RU');
 
 const UZ = {
   // навигация и общее
-  'Главная': 'Bosh sahifa', 'Календарь': 'Kalendar', 'Брони': 'Bronlar', 'Клиенты': 'Mijozlar', 'Финансы': 'Moliya', 'Настройки': 'Sozlamalar',
+  'Добро пожаловать, {0}': 'Xush kelibsiz, {0}', 'Главная': 'Bosh sahifa', 'Календарь': 'Kalendar', 'Брони': 'Bronlar', 'Клиенты': 'Mijozlar', 'Финансы': 'Moliya', 'Настройки': 'Sozlamalar',
   'Требуется вход': 'Tizimga kirish talab qilinadi', 'Ошибка': 'Xatolik', 'Удалить': 'Oʻchirish', 'Отмена': 'Bekor qilish',
   'Войдите, чтобы продолжить': 'Davom etish uchun tizimga kiring', 'Логин': 'Login', 'Пароль': 'Parol', 'Войти': 'Kirish',
   'Выйти ({0})': 'Chiqish ({0})', 'Загрузка…': 'Yuklanmoqda…', 'Язык': 'Til', 'сум': 'soʻm',
